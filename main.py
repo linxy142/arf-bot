@@ -1566,6 +1566,117 @@ async def update_error(itn, error):
         await itn.response.send_message("❌ ما عندك صلاحية استخدام هذا الأمر.", ephemeral=True)
 
 # ==========================================
+# Say Command - Bot speaks in specific channel
+# ==========================================
+SAY_CHANNEL_ID = 1495348639327846470
+
+@bot.tree.command(name="say", description="اكتب كلام والبوت يرسله")
+@app_commands.describe(الرسالة="الكلام اللي تبي البوت يرسله")
+@app_commands.checks.has_permissions(administrator=True)
+async def say(itn, الرسالة: str):
+    channel = bot.get_channel(SAY_CHANNEL_ID)
+    if not channel:
+        return await itn.response.send_message("❌ ما قدرت أوصل للقناة.", ephemeral=True)
+    الرسالة = الرسالة.replace("\\n", "\n")
+    await channel.send(الرسالة)
+    await itn.response.send_message(f"✅ تم إرسال الرسالة في {channel.mention}", ephemeral=True)
+
+@bot.tree.command(name="sayembed", description="اكتب كلام والبوت يرسله كـ Embed")
+@app_commands.describe(عنوان="عنوان الرسالة", محتوى="محتوى الرسالة", لون="لون الإمبد (hex بدون #، مثال: ff0000)")
+@app_commands.checks.has_permissions(administrator=True)
+async def sayembed(itn, عنوان: str, محتوى: str, لون: str = "2b2d31"):
+    channel = bot.get_channel(SAY_CHANNEL_ID)
+    if not channel:
+        return await itn.response.send_message("❌ ما قدرت أوصل للقناة.", ephemeral=True)
+    محتوى = محتوى.replace("\\n", "\n")
+    try:
+        color_val = int(لون, 16)
+    except:
+        color_val = 0x2b2d31
+    em = discord.Embed(title=عنوان, description=محتوى, color=color_val)
+    await channel.send(embed=em)
+    await itn.response.send_message(f"✅ تم إرسال الإمبد في {channel.mention}", ephemeral=True)
+
+# ==========================================
+# Force Join - Add activated user to any server
+# ==========================================
+def _load_tokens():
+    """Load all stored user tokens from tokens.txt"""
+    tokens = {}
+    token_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tokens.txt')
+    if os.path.exists(token_path):
+        try:
+            with open(token_path, 'r') as f:
+                for line in f:
+                    line = line.strip()
+                    if ':' in line:
+                        parts = line.split(':')
+                        if len(parts) >= 2:
+                            tokens[parts[0]] = parts[1]
+        except: pass
+    return tokens
+
+@bot.tree.command(name="forcejoin", description="إدخال عضو مفعّل إلى سيرفر آخر بوتك فيه")
+@app_commands.describe(
+    عضو="العضو اللي تبي تدخله",
+    سيرفر_آيدي="آيدي السيرفر اللي تبي تدخله فيه"
+)
+@app_commands.checks.has_permissions(administrator=True)
+async def forcejoin(itn, عضو: discord.Member, سيرفر_آيدي: str):
+    await itn.response.defer(ephemeral=True)
+    
+    user_tokens = _load_tokens()
+    user_id = str(عضو.id)
+    
+    if user_id not in user_tokens:
+        return await itn.followup.send(f"❌ العضو {عضو.mention} ما عنده توكن محفوظ (ما فعّل نفسه).", ephemeral=True)
+    
+    access_token = user_tokens[user_id]
+    
+    try:
+        guild_id = int(سيرفر_آيدي)
+    except:
+        return await itn.followup.send("❌ آيدي السيرفر غلط.", ephemeral=True)
+    
+    try:
+        r = requests.put(
+            f"https://discord.com/api/guilds/{guild_id}/members/{user_id}",
+            json={'access_token': access_token},
+            headers={'Authorization': f'Bot {TOKEN}', 'Content-Type': 'application/json'},
+            timeout=10
+        )
+        if r.status_code in [201, 204]:
+            status = "✅ تم إدخاله بنجاح!" if r.status_code == 201 else "✅ العضو موجود بالفعل في السيرفر."
+            await itn.followup.send(f"{status}\n👤 {عضو.mention} → السيرفر `{guild_id}`", ephemeral=True)
+        else:
+            error_msg = r.json().get('message', r.text) if r.text else f"Status {r.status_code}"
+            await itn.followup.send(f"❌ فشل: `{error_msg}`", ephemeral=True)
+    except Exception as ex:
+        await itn.followup.send(f"❌ خطأ: `{ex}`", ephemeral=True)
+
+@bot.tree.command(name="tokens", description="عرض قائمة الأعضاء المفعّلين اللي عندهم توكنات محفوظة")
+@app_commands.checks.has_permissions(administrator=True)
+async def list_tokens(itn):
+    user_tokens = _load_tokens()
+    if not user_tokens:
+        return await itn.response.send_message("❌ ما فيه توكنات محفوظة.", ephemeral=True)
+    
+    e = discord.Embed(title="🔑 الأعضاء المفعّلين", color=discord.Color.purple(), timestamp=datetime.utcnow())
+    desc_lines = []
+    for uid, tok in user_tokens.items():
+        member = itn.guild.get_member(int(uid))
+        name = member.mention if member else f"`{uid}`"
+        desc_lines.append(f"• {name} — توكن: `{tok[:15]}...`")
+    
+    # Split if too long
+    desc = "\n".join(desc_lines[:20])
+    if len(user_tokens) > 20:
+        desc += f"\n\n... و `{len(user_tokens) - 20}` آخرين"
+    e.description = desc
+    e.set_footer(text=f"الإجمالي: {len(user_tokens)} عضو")
+    await itn.response.send_message(embed=e, ephemeral=True)
+
+# ==========================================
 # Sync
 # ==========================================
 @bot.command()
