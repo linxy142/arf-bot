@@ -1012,45 +1012,6 @@ async def on_voice_state_update(m, b, a):
 
         await bot_log(e)
 
-    # ---- Self Mute / Self Deafen (optional detailed logging) ----
-    if b.self_mute != a.self_mute or b.self_deaf != a.self_deaf:
-        e = discord.Embed(color=discord.Color.greyple(), timestamp=datetime.utcnow())
-        e.set_author(name=f"{m.name} ({m.id})", icon_url=m.display_avatar.url)
-        if b.self_mute != a.self_mute:
-            e.title = "🎤 كتم ذاتي" if a.self_mute else "🎤 فك كتم ذاتي"
-            e.add_field(name="👤 العضو", value=m.mention, inline=True)
-        if b.self_deaf != a.self_deaf:
-            e.title = "🎧 إصمات ذاتي" if a.self_deaf else "🎧 فك إصمات ذاتي"
-            e.add_field(name="👤 العضو", value=m.mention, inline=True)
-        if a.channel: e.add_field(name="📍 القناة", value=a.channel.mention, inline=True)
-        await bot_log(e)
-
-    # ---- Stream / Video ----
-    if b.self_stream != a.self_stream:
-        e = discord.Embed(timestamp=datetime.utcnow())
-        e.set_author(name=f"{m.name} ({m.id})", icon_url=m.display_avatar.url)
-        if a.self_stream:
-            e.title = "📺 بدأ بث مباشر (Stream)"
-            e.color = discord.Color.purple()
-        else:
-            e.title = "📺 أوقف البث المباشر"
-            e.color = discord.Color.light_grey()
-        e.add_field(name="👤 العضو", value=m.mention, inline=True)
-        if a.channel: e.add_field(name="📍 القناة", value=a.channel.mention, inline=True)
-        await bot_log(e)
-
-    if b.self_video != a.self_video:
-        e = discord.Embed(timestamp=datetime.utcnow())
-        e.set_author(name=f"{m.name} ({m.id})", icon_url=m.display_avatar.url)
-        if a.self_video:
-            e.title = "📹 فتح الكاميرا"
-            e.color = discord.Color.purple()
-        else:
-            e.title = "📹 أغلق الكاميرا"
-            e.color = discord.Color.light_grey()
-        e.add_field(name="👤 العضو", value=m.mention, inline=True)
-        if a.channel: e.add_field(name="📍 القناة", value=a.channel.mention, inline=True)
-        await bot_log(e)
 
 # ==========================================
 # Additional Logging Events
