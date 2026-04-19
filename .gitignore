@@ -1,0 +1,17 @@
+downloads/
+__pycache__/
+*.pyc
+*.pyo
+venv/
+.env
+voice_data.json
+xp_data.json
+*.log
+ffmpeg/
+ffmpeg-8.1-essentials_build/
+bin/
+*.exe
+*.png
+!welcome_bg.png
+config.json
+tokens.txt

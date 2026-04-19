@@ -1,0 +1,18 @@
+[phases.setup]
+nixPkgs = ["python311", "libopus", "libffi", "openssl", "curl", "xz"]
+
+[phases.install]
+cmds = [
+    "pip install -r requirements.txt",
+    "curl -L https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz -o /app/ffmpeg.tar.xz",
+    "tar -xf /app/ffmpeg.tar.xz -C /app/",
+    "find /app -name 'ffmpeg' -type f | head -5",
+    "cp $(find /app -name 'ffmpeg' -type f | head -1) /app/ffmpeg",
+    "chmod +x /app/ffmpeg",
+    "rm -rf /app/ffmpeg.tar.xz /app/ffmpeg-*-amd64-static",
+    "ls -la /app/ffmpeg",
+    "curl -L https://github.com/googlefonts/roboto/raw/main/src/hinted/Roboto-Bold.ttf -o Roboto-Bold.ttf || true"
+]
+
+[start]
+cmd = "python main.py"

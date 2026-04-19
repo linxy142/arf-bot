@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ARF Server | تم التفعيل بنجاح</title>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Tajawal:wght@300;400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --white: #ffffff;
+            --bg: #050507;
+            --panel-bg: rgba(12,12,16,0.97);
+            --border-dim: rgba(255,255,255,0.07);
+            --border-mid: rgba(255,255,255,0.13);
+            --text-primary: rgba(255,255,255,0.95);
+            --text-secondary: rgba(255,255,255,0.45);
+            --text-hint: rgba(255,255,255,0.22);
+            --success-glow: rgba(56, 255, 156, 0.15);
+            --success-color: #38ff9c;
+            --success-soft: rgba(56, 255, 156, 0.7);
+        }
+
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body, html {
+            width: 100%; height: 100%;
+            overflow: hidden;
+            background: var(--bg);
+            font-family: 'Tajawal', sans-serif;
+            color: var(--text-primary);
+        }
+
+        canvas {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        #ui {
+            position: relative;
+            z-index: 10;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+
+        .panel {
+            background: var(--panel-bg);
+            border: 1px solid var(--border-mid);
+            border-radius: 24px;
+            max-width: 520px;
+            width: 92%;
+            overflow: hidden;
+            animation: rise 0.9s cubic-bezier(0.22,1,0.36,1) both;
+        }
+
+        @keyframes rise {
+            from { opacity: 0; transform: translateY(40px) scale(0.97); }
+            to   { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        .accent-bar {
+            height: 2px;
+            background: linear-gradient(90deg, transparent 0%, var(--success-color) 30%, var(--success-soft) 50%, var(--success-color) 70%, transparent 100%);
+            animation: barGlow 2s ease-in-out infinite alternate;
+        }
+
+        @keyframes barGlow {
+            from { opacity: 0.6; }
+            to   { opacity: 1; }
+        }
+
+        .header {
+            padding: 44px 40px 28px;
+            text-align: center;
+            border-bottom: 1px solid var(--border-dim);
+        }
+
+        .success-icon-wrap {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 88px; height: 88px;
+            border-radius: 50%;
+            background: radial-gradient(circle, var(--success-glow) 0%, transparent 70%);
+            border: 1px solid rgba(56, 255, 156, 0.15);
+            margin-bottom: 24px;
+            animation: iconPulse 2.5s ease-in-out infinite;
+            position: relative;
+        }
+
+        @keyframes iconPulse {
+            0%, 100% { box-shadow: 0 0 30px rgba(56, 255, 156, 0.08), inset 0 0 20px rgba(56, 255, 156, 0.03); }
+            50%      { box-shadow: 0 0 50px rgba(56, 255, 156, 0.18), inset 0 0 30px rgba(56, 255, 156, 0.06); }
+        }
+
+        .success-icon-wrap::before {
+            content: '';
+            position: absolute;
+            inset: -4px;
+            border-radius: 50%;
+            border: 1px solid rgba(56, 255, 156, 0.08);
+            animation: ringExpand 2.5s ease-in-out infinite;
+        }
+
+        @keyframes ringExpand {
+            0%, 100% { transform: scale(1); opacity: 0.5; }
+            50%      { transform: scale(1.1); opacity: 0; }
+        }
+
+        .check-anim {
+            width: 40px; height: 40px;
+        }
+
+        .check-anim polyline {
+            stroke-dasharray: 60;
+            stroke-dashoffset: 60;
+            animation: drawCheck 0.8s 0.5s cubic-bezier(0.65,0,0.35,1) forwards;
+        }
+
+        @keyframes drawCheck {
+            to { stroke-dashoffset: 0; }
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            background: rgba(56, 255, 156, 0.06);
+            border: 1px solid rgba(56, 255, 156, 0.18);
+            border-radius: 20px;
+            padding: 5px 14px;
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 10px;
+            letter-spacing: 3px;
+            color: var(--success-soft);
+            text-transform: uppercase;
+            margin-bottom: 22px;
+        }
+
+        .badge-dot {
+            width: 6px; height: 6px;
+            border-radius: 50%;
+            background: var(--success-color);
+            animation: blink 1.8s ease-in-out infinite;
+        }
+
+        @keyframes blink {
+            0%,100% { opacity: 0.3; }
+            50% { opacity: 1; }
+        }
+
+        h1 {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 3em;
+            font-weight: 700;
+            letter-spacing: 12px;
+            color: white;
+            margin-bottom: 8px;
+            text-indent: 12px;
+        }
+
+        .sub-title {
+            font-family: 'Tajawal', sans-serif;
+            font-size: 16px;
+            font-weight: 400;
+            color: var(--text-secondary);
+            margin-top: 6px;
+        }
+
+        .body {
+            padding: 32px 36px 28px;
+        }
+
+        .info-cards {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-bottom: 24px;
+        }
+
+        .info-card {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 14px 18px;
+            border-radius: 12px;
+            border: 1px solid var(--border-dim);
+            background: rgba(255,255,255,0.018);
+            transition: all 0.3s ease;
+            opacity: 0;
+            transform: translateY(12px);
+            animation: cardSlide 0.5s ease forwards;
+        }
+
+        .info-card:nth-child(1) { animation-delay: 0.7s; }
+        .info-card:nth-child(2) { animation-delay: 0.9s; }
+        .info-card:nth-child(3) { animation-delay: 1.1s; }
+
+        @keyframes cardSlide {
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .info-card:hover {
+            background: rgba(255,255,255,0.035);
+            border-color: rgba(56, 255, 156, 0.12);
+        }
+
+        .card-icon {
+            width: 38px; height: 38px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(56, 255, 156, 0.06);
+            border: 1px solid rgba(56, 255, 156, 0.1);
+            flex-shrink: 0;
+            font-size: 18px;
+        }
+
+        .card-text {
+            flex: 1;
+        }
+
+        .card-label {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 9.5px;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: var(--text-hint);
+            margin-bottom: 3px;
+        }
+
+        .card-value {
+            font-size: 14px;
+            color: rgba(255,255,255,0.7);
+            font-weight: 400;
+        }
+
+        .progress-section {
+            margin-bottom: 0;
+            opacity: 0;
+            animation: cardSlide 0.5s 1.3s ease forwards;
+        }
+
+        .progress-label {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .progress-text {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 10px;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: var(--text-hint);
+        }
+
+        .countdown {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 11px;
+            letter-spacing: 1px;
+            color: var(--success-soft);
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 3px;
+            border-radius: 3px;
+            background: rgba(255,255,255,0.06);
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            border-radius: 3px;
+            background: linear-gradient(90deg, var(--success-color), rgba(56, 255, 156, 0.4));
+            width: 0%;
+            animation: fillBar 8s 1.5s linear forwards;
+        }
+
+        @keyframes fillBar {
+            to { width: 100%; }
+        }
+
+        .footer {
+            padding: 0 36px 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .ftxt {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 9.5px;
+            letter-spacing: 2px;
+            color: var(--text-hint);
+            text-transform: uppercase;
+        }
+
+        .sdot {
+            width: 6px; height: 6px;
+            border-radius: 50%;
+            background: var(--success-color);
+            animation: blink 2s ease-in-out infinite;
+        }
+
+        /* Confetti-like particles */
+        .particles {
+            position: fixed;
+            inset: 0;
+            z-index: 5;
+            pointer-events: none;
+            overflow: hidden;
+        }
+
+        .particle {
+            position: absolute;
+            width: 4px; height: 4px;
+            border-radius: 50%;
+            opacity: 0;
+            animation: particleFloat 3s ease-out forwards;
+        }
+
+        @keyframes particleFloat {
+            0% {
+                opacity: 0.8;
+                transform: translateY(0) scale(1);
+            }
+            100% {
+                opacity: 0;
+                transform: translateY(-200px) scale(0);
+            }
+        }
+
+        @media (max-width: 480px) {
+            h1 { font-size: 2.2em; letter-spacing: 8px; }
+            .header { padding: 32px 24px 22px; }
+            .body { padding: 24px 20px 20px; }
+            .footer { padding: 0 20px 18px; }
+            .success-icon-wrap { width: 70px; height: 70px; }
+            .check-anim { width: 32px; height: 32px; }
+        }
+    </style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div class="particles" id="particles"></div>
+
+<div id="ui">
+    <div class="panel">
+        <div class="accent-bar"></div>
+
+        <div class="header">
+            <div class="badge"><div class="badge-dot"></div>Verified</div>
+
+            <div class="success-icon-wrap">
+                <svg class="check-anim" viewBox="0 0 40 40" fill="none">
+                    <polyline points="10,21 18,29 30,12" stroke="#38ff9c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+            </div>
+
+            <h1>ARF</h1>
+            <div class="sub-title">تم التفعيل بنجاح ✨</div>
+        </div>
+
+        <div class="body">
+            <div class="info-cards">
+                <div class="info-card">
+                    <div class="card-icon">🛡️</div>
+                    <div class="card-text">
+                        <div class="card-label">Status</div>
+                        <div class="card-value">تم التحقق من هويتك بنجاح</div>
+                    </div>
+                </div>
+                <div class="info-card">
+                    <div class="card-icon">⚡</div>
+                    <div class="card-text">
+                        <div class="card-label">Roles</div>
+                        <div class="card-value">تم منحك رتبة العضوية تلقائياً</div>
+                    </div>
+                </div>
+                <div class="info-card">
+                    <div class="card-icon">🎮</div>
+                    <div class="card-text">
+                        <div class="card-label">Access</div>
+                        <div class="card-value">يمكنك الآن الوصول لجميع القنوات</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="progress-section">
+                <div class="progress-label">
+                    <span class="progress-text">Redirecting to Discord</span>
+                    <span class="countdown" id="countdown">8s</span>
+                </div>
+                <div class="progress-bar">
+                    <div class="progress-fill"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="footer">
+            <span class="ftxt">ARF Gateway v2.1</span>
+            <div class="sdot"></div>
+            <span class="ftxt">Verified ✓</span>
+        </div>
+    </div>
+</div>
+
+<script>
+/* SNOW PARTICLES */
+const cv = document.getElementById('c');
+const cx = cv.getContext('2d');
+let W, H, fl = [];
+
+function rsz() { W = cv.width = innerWidth; H = cv.height = innerHeight; }
+addEventListener('resize', rsz); rsz();
+
+class Flake {
+    constructor(init) {
+        this.init = init;
+        this.reset();
+    }
+    reset() {
+        this.x = Math.random() * W;
+        this.y = this.init ? Math.random() * H : -(Math.random() * 20 + 4);
+        this.r = Math.random() * 2.2 + 0.4;
+        this.vy = Math.random() * 0.9 + 0.28;
+        this.vx = (Math.random() - 0.5) * 0.3;
+        this.o = Math.random() * 0.55 + 0.15;
+        this.w = Math.random() * Math.PI * 2;
+        this.ws = Math.random() * 0.013 + 0.004;
+        this.soft = this.r > 2;
+    }
+    tick() {
+        this.w += this.ws;
+        this.x += this.vx + Math.sin(this.w) * 0.22;
+        this.y += this.vy;
+        if (this.y > H + 8) { this.init = false; this.reset(); }
+        if (this.x < -8) this.x = W + 8;
+        if (this.x > W + 8) this.x = -8;
+    }
+    draw() {
+        if (this.soft) {
+            const g = cx.createRadialGradient(this.x, this.y, 0, this.x, this.y, this.r * 3);
+            g.addColorStop(0, `rgba(56,255,156,${this.o * 0.35})`);
+            g.addColorStop(0.5, `rgba(255,255,255,${this.o * 0.2})`);
+            g.addColorStop(1, 'rgba(255,255,255,0)');
+            cx.fillStyle = g;
+            cx.beginPath();
+            cx.arc(this.x, this.y, this.r * 3, 0, Math.PI * 2);
+            cx.fill();
+        } else {
+            cx.globalAlpha = this.o;
+            cx.fillStyle = '#fff';
+            cx.beginPath();
+            cx.arc(this.x, this.y, this.r, 0, Math.PI * 2);
+            cx.fill();
+            cx.globalAlpha = 1;
+        }
+    }
+}
+
+for (let i = 0; i < 180; i++) fl.push(new Flake(true));
+
+(function loop() {
+    cx.clearRect(0, 0, W, H);
+    fl.forEach(f => { f.tick(); f.draw(); });
+    requestAnimationFrame(loop);
+})();
+
+/* SUCCESS PARTICLES BURST */
+const particlesEl = document.getElementById('particles');
+const colors = ['#38ff9c', '#ffffff', '#5bffb5', '#88ffd0', 'rgba(255,255,255,0.6)'];
+
+setTimeout(() => {
+    for (let i = 0; i < 30; i++) {
+        const p = document.createElement('div');
+        p.className = 'particle';
+        p.style.left = (40 + Math.random() * 20) + '%';
+        p.style.top = (40 + Math.random() * 20) + '%';
+        p.style.width = p.style.height = (2 + Math.random() * 4) + 'px';
+        p.style.background = colors[Math.floor(Math.random() * colors.length)];
+        p.style.animationDelay = (Math.random() * 0.5) + 's';
+        p.style.animationDuration = (2 + Math.random() * 2) + 's';
+        particlesEl.appendChild(p);
+    }
+}, 600);
+
+/* COUNTDOWN */
+let sec = 8;
+const cdEl = document.getElementById('countdown');
+const timer = setInterval(() => {
+    sec--;
+    if (sec <= 0) {
+        clearInterval(timer);
+        cdEl.textContent = 'Redirecting...';
+        window.close();
+        // Fallback if window.close() is blocked
+        setTimeout(() => {
+            window.location.href = 'https://discord.com/channels/@me';
+        }, 500);
+    } else {
+        cdEl.textContent = sec + 's';
+    }
+}, 1000);
+</script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+discord.py[voice]
+yt-dlp
+Pillow
+requests
+PyNaCl
+Quart
+aiohttp
+python-dotenv
