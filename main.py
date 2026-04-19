@@ -32,7 +32,7 @@ def _load_config():
     global _config_cache
     if _config_cache is None and os.path.exists(_config_path):
         try:
-            with open(_config_path, 'r', encoding='utf-8') as f:
+            with open(_config_path, 'r', encoding='utf-8-sig') as f:
                 _config_cache = json.load(f)
         except: _config_cache = {}
     return _config_cache or {}
