@@ -13,5 +13,4 @@ bin/
 *.exe
 *.png
 !welcome_bg.png
-config.json
 tokens.txt
