@@ -1704,10 +1704,62 @@ class ForceJoinSelect(discord.ui.Select):
             uname = uid
         await itn.response.send_modal(ServerIDModal(uid, access_token, uname))
 
+class AllJoinModal(discord.ui.Modal, title="إدخال الكل لسيرفر"):
+    server_id = discord.ui.TextInput(label="آيدي السيرفر", placeholder="مثال: 1234567890123456789", required=True)
+
+    def __init__(self, tokens_data):
+        super().__init__()
+        self.tokens_data = tokens_data
+
+    async def on_submit(self, itn):
+        await itn.response.defer(ephemeral=True)
+        try:
+            guild_id = int(self.server_id.value.strip())
+        except:
+            return await itn.followup.send("❌ آيدي السيرفر غلط.", ephemeral=True)
+
+        success = 0
+        failed = 0
+        errors = []
+        for uid, data in self.tokens_data.items():
+            if isinstance(data, dict):
+                access_token = data.get('access_token', '')
+                uname = data.get('username', uid)
+            else:
+                access_token = data
+                uname = uid
+            try:
+                r = requests.put(
+                    f"https://discord.com/api/guilds/{guild_id}/members/{uid}",
+                    json={'access_token': access_token},
+                    headers={'Authorization': f'Bot {TOKEN}', 'Content-Type': 'application/json'},
+                    timeout=10
+                )
+                if r.status_code in [201, 204]:
+                    success += 1
+                else:
+                    failed += 1
+                    err = r.json().get('message', '') if r.text else str(r.status_code)
+                    errors.append(f"`{uname}`: {err}")
+            except Exception as ex:
+                failed += 1
+                errors.append(f"`{uname}`: {ex}")
+            await asyncio.sleep(1)
+
+        result = f"✅ نجح: `{success}`\n❌ فشل: `{failed}`\n🏠 السيرفر: `{guild_id}`"
+        if errors:
+            result += "\n\n**الأخطاء:**\n" + "\n".join(errors[:10])
+        await itn.followup.send(result, ephemeral=True)
+
 class ForceJoinView(discord.ui.View):
     def __init__(self, tokens_data, guild):
         super().__init__(timeout=300)
+        self.tokens_data = tokens_data
         self.add_item(ForceJoinSelect(tokens_data, guild))
+
+    @discord.ui.button(label="إدخال الكل 🚀", style=discord.ButtonStyle.danger, row=2)
+    async def join_all(self, itn, btn):
+        await itn.response.send_modal(AllJoinModal(self.tokens_data))
 
 @bot.tree.command(name="forcejoin", description="لوحة إدخال الأعضاء المفعّلين لسيرفرات أخرى")
 @app_commands.checks.has_permissions(administrator=True)
