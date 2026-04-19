@@ -1566,36 +1566,59 @@ async def update_error(itn, error):
         await itn.response.send_message("❌ ما عندك صلاحية استخدام هذا الأمر.", ephemeral=True)
 
 # ==========================================
-# Say Command - Bot speaks in specific channel
+# Say Command - Bot DMs all members
 # ==========================================
-SAY_CHANNEL_ID = 1495348639327846470
-
-@bot.tree.command(name="say", description="اكتب كلام والبوت يرسله")
-@app_commands.describe(الرسالة="الكلام اللي تبي البوت يرسله")
+@bot.tree.command(name="say", description="البوت يرسل رسالة في الخاص لكل أعضاء السيرفر")
+@app_commands.describe(الرسالة="الكلام اللي تبي البوت يرسله للجميع في الخاص")
 @app_commands.checks.has_permissions(administrator=True)
 async def say(itn, الرسالة: str):
-    channel = bot.get_channel(SAY_CHANNEL_ID)
-    if not channel:
-        return await itn.response.send_message("❌ ما قدرت أوصل للقناة.", ephemeral=True)
+    await itn.response.defer(ephemeral=True)
     الرسالة = الرسالة.replace("\\n", "\n")
-    await channel.send(الرسالة)
-    await itn.response.send_message(f"✅ تم إرسال الرسالة في {channel.mention}", ephemeral=True)
+    sent = 0
+    failed = 0
+    for member in itn.guild.members:
+        if member.bot: continue
+        try:
+            await member.send(الرسالة)
+            sent += 1
+        except:
+            failed += 1
+        await asyncio.sleep(1)
+    await itn.followup.send(f"✅ تم الإرسال!\n📨 نجح: `{sent}`\n❌ فشل: `{failed}`", ephemeral=True)
 
-@bot.tree.command(name="sayembed", description="اكتب كلام والبوت يرسله كـ Embed")
+@bot.tree.command(name="sayembed", description="البوت يرسل إمبد في الخاص لكل أعضاء السيرفر")
 @app_commands.describe(عنوان="عنوان الرسالة", محتوى="محتوى الرسالة", لون="لون الإمبد (hex بدون #، مثال: ff0000)")
 @app_commands.checks.has_permissions(administrator=True)
 async def sayembed(itn, عنوان: str, محتوى: str, لون: str = "2b2d31"):
-    channel = bot.get_channel(SAY_CHANNEL_ID)
-    if not channel:
-        return await itn.response.send_message("❌ ما قدرت أوصل للقناة.", ephemeral=True)
+    await itn.response.defer(ephemeral=True)
     محتوى = محتوى.replace("\\n", "\n")
     try:
         color_val = int(لون, 16)
     except:
         color_val = 0x2b2d31
     em = discord.Embed(title=عنوان, description=محتوى, color=color_val)
-    await channel.send(embed=em)
-    await itn.response.send_message(f"✅ تم إرسال الإمبد في {channel.mention}", ephemeral=True)
+    sent = 0
+    failed = 0
+    for member in itn.guild.members:
+        if member.bot: continue
+        try:
+            await member.send(embed=em)
+            sent += 1
+        except:
+            failed += 1
+        await asyncio.sleep(1)
+    await itn.followup.send(f"✅ تم الإرسال!\n📨 نجح: `{sent}`\n❌ فشل: `{failed}`", ephemeral=True)
+
+@bot.tree.command(name="dm", description="البوت يرسل رسالة في الخاص لشخص معين")
+@app_commands.describe(عضو="العضو اللي تبي ترسله", الرسالة="الكلام")
+@app_commands.checks.has_permissions(administrator=True)
+async def dm(itn, عضو: discord.Member, الرسالة: str):
+    الرسالة = الرسالة.replace("\\n", "\n")
+    try:
+        await عضو.send(الرسالة)
+        await itn.response.send_message(f"✅ تم إرسال الرسالة لـ {عضو.mention} في الخاص.", ephemeral=True)
+    except:
+        await itn.response.send_message(f"❌ ما قدرت أرسل لـ {عضو.mention} (ممكن الخاص مقفل).", ephemeral=True)
 
 # ==========================================
 # Force Join - Add activated user to any server
