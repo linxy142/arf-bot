@@ -14,6 +14,8 @@ from PIL import Image, ImageDraw, ImageFont
 import yt_dlp
 import requests
 from quart import Quart, request, redirect, url_for, session, render_template_string
+from dotenv import load_dotenv
+load_dotenv()
 
 # Ensure directories
 if not os.path.exists('downloads'): os.makedirs('downloads')
