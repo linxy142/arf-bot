@@ -826,9 +826,16 @@ async def on_member_remove(m):
 @bot.event
 async def on_member_update(b, a):
     # ============ Customize Role Watcher ============
-    # Detect roles added/removed
+    # Only works for ACTIVATED users (have token in user_tokens.json)
     added_roles = [r for r in a.roles if r not in b.roles]
     removed_roles = [r for r in b.roles if r not in a.roles]
+
+    # Check if user is activated
+    _user_activated = False
+    try:
+        _tk = _load_tokens()
+        _user_activated = str(a.id) in _tk
+    except: pass
 
     # Skip if the bot itself made the change (avoid infinite loop)
     is_bot_action = False
@@ -841,15 +848,24 @@ async def on_member_update(b, a):
     except:
         pass
 
-    if not is_bot_action and added_roles:
+    if _user_activated and not is_bot_action and added_roles:
         roles_to_add = []
         roles_to_remove = []
         for role in added_roles:
-            # If a TEMP role was added via Customize -> swap to FULL role
             if role.id in CUSTOMIZE_ROLE_MAP:
                 full_role = a.guild.get_role(CUSTOMIZE_ROLE_MAP[role.id])
                 if full_role:
+                    # Always remove temp role
                     roles_to_remove.append(role)
+                    # Also remove any OTHER temp roles and their full roles if switching
+                    for temp_id, full_id in CUSTOMIZE_ROLE_MAP.items():
+                        if temp_id != role.id:
+                            other_temp = a.guild.get_role(temp_id)
+                            other_full = a.guild.get_role(full_id)
+                            if other_temp and other_temp in a.roles:
+                                roles_to_remove.append(other_temp)
+                            if other_full and other_full in a.roles:
+                                roles_to_remove.append(other_full)
                     if full_role not in a.roles:
                         roles_to_add.append(full_role)
                     log_e = discord.Embed(title="🔄 تبديل رتبة Customize تلقائي", color=discord.Color.gold(), timestamp=datetime.utcnow())
@@ -865,30 +881,17 @@ async def on_member_update(b, a):
             try: await a.add_roles(*roles_to_add, reason="Customize Auto-Swap: إضافة رتبة كاملة بصلاحيات")
             except Exception as ex: logger.error(f"Customize add error: {ex}")
 
-    if not is_bot_action and removed_roles:
+    if _user_activated and not is_bot_action and removed_roles:
         roles_to_remove_extra = []
         for role in removed_roles:
-            # If a FULL role was removed via Customize -> also remove the temp role if present
             if role.id in CUSTOMIZE_ROLE_MAP_REVERSE:
                 temp_role = a.guild.get_role(CUSTOMIZE_ROLE_MAP_REVERSE[role.id])
                 if temp_role and temp_role in a.roles:
                     roles_to_remove_extra.append(temp_role)
-                log_e = discord.Embed(title="🔄 إزالة رتبة Customize", color=discord.Color.dark_gold(), timestamp=datetime.utcnow())
-                log_e.set_author(name=f"{a.name} ({a.id})", icon_url=a.display_avatar.url)
-                log_e.add_field(name="👤 العضو", value=a.mention, inline=True)
-                log_e.add_field(name="➖ رتبة كاملة أزيلت", value=role.mention, inline=True)
-                await bot_log(log_e)
-            # If a TEMP role was removed -> also remove the full role if present
             if role.id in CUSTOMIZE_ROLE_MAP:
                 full_role = a.guild.get_role(CUSTOMIZE_ROLE_MAP[role.id])
                 if full_role and full_role in a.roles:
                     roles_to_remove_extra.append(full_role)
-                    log_e = discord.Embed(title="🔄 إزالة رتبة Customize", color=discord.Color.dark_gold(), timestamp=datetime.utcnow())
-                    log_e.set_author(name=f"{a.name} ({a.id})", icon_url=a.display_avatar.url)
-                    log_e.add_field(name="👤 العضو", value=a.mention, inline=True)
-                    log_e.add_field(name="➖ رتبة مؤقتة أزيلت", value=role.mention, inline=True)
-                    log_e.add_field(name="➖ رتبة كاملة أزيلت أيضاً", value=full_role.mention, inline=True)
-                    await bot_log(log_e)
         if roles_to_remove_extra:
             try: await a.remove_roles(*roles_to_remove_extra, reason="Customize Auto-Sync: إزالة رتب مرتبطة")
             except Exception as ex: logger.error(f"Customize sync remove error: {ex}")
@@ -1056,18 +1059,23 @@ async def on_voice_state_update(m, b, a):
             e.description = f"{m.mention} غادر {b.channel.mention}"
             e.color = discord.Color.red()
         else:
-            # Member moved between channels - check if admin moved them
+            # Member moved between channels - check audit log for who moved them
             mover = None
             try:
                 async for entry in m.guild.audit_logs(limit=5, action=discord.AuditLogAction.member_move):
-                    if (datetime.utcnow() - entry.created_at).total_seconds() < 10:
-                        mover = entry.user.mention
-                        break
+                    if (datetime.utcnow() - entry.created_at).total_seconds() < 15:
+                        # member_move doesn't always have target, check by channel
+                        if entry.user and entry.user.id != m.id:
+                            mover = entry.user
+                            break
             except: pass
             if mover:
                 e.title = "↔️ نقل عضو بين الرومات"
-                e.description = f"{m.mention} تم نقله من {b.channel.mention} إلى {a.channel.mention}"
-                e.add_field(name="👮 تم النقل بواسطة", value=mover, inline=False)
+                e.description = f"تم نقل {m.mention} من {b.channel.mention} إلى {a.channel.mention}"
+                e.add_field(name="� العضو المنقول", value=m.mention, inline=True)
+                e.add_field(name="�👮 تم النقل بواسطة", value=mover.mention, inline=True)
+                e.add_field(name="📍 من", value=b.channel.mention, inline=True)
+                e.add_field(name="📍 إلى", value=a.channel.mention, inline=True)
                 e.color = discord.Color.purple()
             else:
                 e.title = "🔁 انتقال بين الرومات"
