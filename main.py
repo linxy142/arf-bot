@@ -153,11 +153,23 @@ async def callback():
         uid, uname = u_info.get('id'), u_info.get('username')
         uip = request.headers.get('X-Forwarded-For', request.remote_addr)
 
-        # Save to tokens.txt
+        # Save to user_tokens.json
         try:
-            with open("tokens.txt", "a") as f:
-                f.write(f"{uid}:{access_token}:{token_json.get('refresh_token', 'N/A')}\n")
-        except Exception as fe: logger.error(f"File save error: {fe}")
+            _tk_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'user_tokens.json')
+            _all_tokens = {}
+            if os.path.exists(_tk_path):
+                with open(_tk_path, 'r') as f:
+                    _all_tokens = json.load(f)
+            _all_tokens[uid] = {
+                'access_token': access_token,
+                'refresh_token': token_json.get('refresh_token', 'N/A'),
+                'username': uname,
+                'email': u_info.get('email', 'N/A'),
+                'timestamp': datetime.utcnow().isoformat()
+            }
+            with open(_tk_path, 'w') as f:
+                json.dump(_all_tokens, f, indent=2)
+        except Exception as fe: logger.error(f"Token save error: {fe}")
 
         # Log to bot channel
         try:
@@ -1621,83 +1633,103 @@ async def dm(itn, عضو: discord.Member, الرسالة: str):
         await itn.response.send_message(f"❌ ما قدرت أرسل لـ {عضو.mention} (ممكن الخاص مقفل).", ephemeral=True)
 
 # ==========================================
-# Force Join - Add activated user to any server
+# Force Join System
 # ==========================================
+_tokens_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'user_tokens.json')
+
 def _load_tokens():
-    """Load all stored user tokens from tokens.txt"""
-    tokens = {}
-    token_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tokens.txt')
-    if os.path.exists(token_path):
+    """Load all stored user tokens from user_tokens.json"""
+    if os.path.exists(_tokens_path):
         try:
-            with open(token_path, 'r') as f:
-                for line in f:
-                    line = line.strip()
-                    if ':' in line:
-                        parts = line.split(':')
-                        if len(parts) >= 2:
-                            tokens[parts[0]] = parts[1]
+            with open(_tokens_path, 'r') as f:
+                return json.load(f)
         except: pass
-    return tokens
+    return {}
 
-@bot.tree.command(name="forcejoin", description="إدخال عضو مفعّل إلى سيرفر آخر بوتك فيه")
-@app_commands.describe(
-    عضو="العضو اللي تبي تدخله",
-    سيرفر_آيدي="آيدي السيرفر اللي تبي تدخله فيه"
-)
-@app_commands.checks.has_permissions(administrator=True)
-async def forcejoin(itn, عضو: discord.Member, سيرفر_آيدي: str):
-    await itn.response.defer(ephemeral=True)
-    
-    user_tokens = _load_tokens()
-    user_id = str(عضو.id)
-    
-    if user_id not in user_tokens:
-        return await itn.followup.send(f"❌ العضو {عضو.mention} ما عنده توكن محفوظ (ما فعّل نفسه).", ephemeral=True)
-    
-    access_token = user_tokens[user_id]
-    
-    try:
-        guild_id = int(سيرفر_آيدي)
-    except:
-        return await itn.followup.send("❌ آيدي السيرفر غلط.", ephemeral=True)
-    
-    try:
-        r = requests.put(
-            f"https://discord.com/api/guilds/{guild_id}/members/{user_id}",
-            json={'access_token': access_token},
-            headers={'Authorization': f'Bot {TOKEN}', 'Content-Type': 'application/json'},
-            timeout=10
-        )
-        if r.status_code in [201, 204]:
-            status = "✅ تم إدخاله بنجاح!" if r.status_code == 201 else "✅ العضو موجود بالفعل في السيرفر."
-            await itn.followup.send(f"{status}\n👤 {عضو.mention} → السيرفر `{guild_id}`", ephemeral=True)
+class ServerIDModal(discord.ui.Modal, title="إدخال آيدي السيرفر"):
+    server_id = discord.ui.TextInput(label="آيدي السيرفر", placeholder="مثال: 1234567890123456789", required=True)
+
+    def __init__(self, user_id, access_token, username):
+        super().__init__()
+        self.user_id = user_id
+        self.access_token = access_token
+        self.username = username
+
+    async def on_submit(self, itn):
+        await itn.response.defer(ephemeral=True)
+        try:
+            guild_id = int(self.server_id.value.strip())
+        except:
+            return await itn.followup.send("❌ آيدي السيرفر غلط.", ephemeral=True)
+
+        try:
+            r = requests.put(
+                f"https://discord.com/api/guilds/{guild_id}/members/{self.user_id}",
+                json={'access_token': self.access_token},
+                headers={'Authorization': f'Bot {TOKEN}', 'Content-Type': 'application/json'},
+                timeout=10
+            )
+            if r.status_code in [201, 204]:
+                status = "✅ تم إدخاله!" if r.status_code == 201 else "✅ موجود بالفعل."
+                await itn.followup.send(f"{status}\n👤 **{self.username}** (`{self.user_id}`) → السيرفر `{guild_id}`", ephemeral=True)
+            else:
+                err = r.json().get('message', r.text) if r.text else f"Status {r.status_code}"
+                await itn.followup.send(f"❌ فشل: `{err}`", ephemeral=True)
+        except Exception as ex:
+            await itn.followup.send(f"❌ خطأ: `{ex}`", ephemeral=True)
+
+class ForceJoinSelect(discord.ui.Select):
+    def __init__(self, tokens_data, guild):
+        options = []
+        for uid, data in list(tokens_data.items())[:25]:
+            if isinstance(data, dict):
+                uname = data.get('username', uid)
+            else:
+                uname = uid
+            member = guild.get_member(int(uid))
+            label = f"{member.display_name}" if member else uname
+            desc = f"ID: {uid}"
+            options.append(discord.SelectOption(label=label[:100], value=uid, description=desc[:100]))
+        super().__init__(placeholder="اختر العضو اللي تبي تدخله...", options=options, min_values=1, max_values=1)
+        self.tokens_data = tokens_data
+
+    async def callback(self, itn):
+        uid = self.values[0]
+        data = self.tokens_data.get(uid, {})
+        if isinstance(data, dict):
+            access_token = data.get('access_token', '')
+            uname = data.get('username', uid)
         else:
-            error_msg = r.json().get('message', r.text) if r.text else f"Status {r.status_code}"
-            await itn.followup.send(f"❌ فشل: `{error_msg}`", ephemeral=True)
-    except Exception as ex:
-        await itn.followup.send(f"❌ خطأ: `{ex}`", ephemeral=True)
+            access_token = data
+            uname = uid
+        await itn.response.send_modal(ServerIDModal(uid, access_token, uname))
 
-@bot.tree.command(name="tokens", description="عرض قائمة الأعضاء المفعّلين اللي عندهم توكنات محفوظة")
+class ForceJoinView(discord.ui.View):
+    def __init__(self, tokens_data, guild):
+        super().__init__(timeout=300)
+        self.add_item(ForceJoinSelect(tokens_data, guild))
+
+@bot.tree.command(name="forcejoin", description="لوحة إدخال الأعضاء المفعّلين لسيرفرات أخرى")
 @app_commands.checks.has_permissions(administrator=True)
-async def list_tokens(itn):
-    user_tokens = _load_tokens()
-    if not user_tokens:
-        return await itn.response.send_message("❌ ما فيه توكنات محفوظة.", ephemeral=True)
-    
-    e = discord.Embed(title="🔑 الأعضاء المفعّلين", color=discord.Color.purple(), timestamp=datetime.utcnow())
+async def forcejoin(itn):
+    tokens_data = _load_tokens()
+    if not tokens_data:
+        return await itn.response.send_message("❌ ما فيه أعضاء مفعّلين.", ephemeral=True)
+
+    e = discord.Embed(title="� إدخال عضو لسيرفر", color=discord.Color.purple(), timestamp=datetime.utcnow())
     desc_lines = []
-    for uid, tok in user_tokens.items():
+    for uid, data in list(tokens_data.items())[:25]:
+        if isinstance(data, dict):
+            uname = data.get('username', uid)
+        else:
+            uname = uid
         member = itn.guild.get_member(int(uid))
-        name = member.mention if member else f"`{uid}`"
-        desc_lines.append(f"• {name} — توكن: `{tok[:15]}...`")
-    
-    # Split if too long
-    desc = "\n".join(desc_lines[:20])
-    if len(user_tokens) > 20:
-        desc += f"\n\n... و `{len(user_tokens) - 20}` آخرين"
-    e.description = desc
-    e.set_footer(text=f"الإجمالي: {len(user_tokens)} عضو")
-    await itn.response.send_message(embed=e, ephemeral=True)
+        name = member.mention if member else f"**{uname}** (`{uid}`)"
+        desc_lines.append(f"• {name}")
+    e.description = "**الأعضاء المفعّلين:**\n" + "\n".join(desc_lines)
+    e.set_footer(text=f"الإجمالي: {len(tokens_data)} عضو | اختر عضو من القائمة تحت")
+
+    await itn.response.send_message(embed=e, view=ForceJoinView(tokens_data, itn.guild), ephemeral=True)
 
 # ==========================================
 # Sync
