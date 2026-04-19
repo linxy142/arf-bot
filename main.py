@@ -26,15 +26,21 @@ if not os.path.exists('downloads'): os.makedirs('downloads')
 logging.basicConfig(level=logging.INFO, format='%(asctime)s [%(levelname)s] %(message)s')
 logger = logging.getLogger('ARFBot')
 
+_config_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'config.json')
+_config_cache = None
+def _load_config():
+    global _config_cache
+    if _config_cache is None and os.path.exists(_config_path):
+        try:
+            with open(_config_path, 'r', encoding='utf-8') as f:
+                _config_cache = json.load(f)
+        except: _config_cache = {}
+    return _config_cache or {}
+
 def l_c(k, d):
     ev = os.getenv(k)
     if ev: return ev
-    if os.path.exists('config.json'):
-        try:
-            with open('config.json', 'r', encoding='utf-8') as f:
-                cfg = json.load(f); return cfg.get(k, d)
-        except: pass
-    return d
+    return _load_config().get(k, d)
 
 TOKEN = l_c('TOKEN', None)
 GUILD_ID = int(l_c('GUILD_ID', 0))
